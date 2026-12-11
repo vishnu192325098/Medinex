@@ -10,6 +10,8 @@ import uvicorn
 import logging
 import os
 from starlette.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
+from ai_service import ask_gemini
 
 from recognizer import MedicineRecognizer
 
@@ -100,6 +102,30 @@ async def recognize_medicine(file: UploadFile = File(...)):
                 "disclaimer": "This identification is for informational packaging recognition only and is separate from professional medical advice."
             }
         )
+
+class AIRequest(BaseModel):
+    message: str = Field(..., min_length=2, max_length=4000)
+
+
+@app.post("/api/ai/health-assistant")
+async def ai_health_assistant(payload: AIRequest):
+    try:
+        return await run_in_threadpool(
+            ask_gemini, "health", payload.message.strip()
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
+
+@app.post("/api/ai/diet-planner")
+async def ai_diet_planner(payload: AIRequest):
+    try:
+        return await run_in_threadpool(
+            ask_gemini, "diet", payload.message.strip()
+        )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 8000))
